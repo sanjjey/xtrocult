@@ -5,6 +5,8 @@ from app.models import (
     Collaboration,
     Conversation,
     ConversationParticipant,
+    ForumPost,
+    ForumReply,
     Invitation,
     Message,
     Notification,
@@ -446,4 +448,76 @@ def seed_database(db: Session) -> None:
         )
     )
 
+    db.commit()
+    ensure_forum_seed(db)
+
+
+def ensure_forum_seed(db: Session) -> None:
+    if db.query(ForumPost).count() > 0:
+        return
+
+    karthik = db.query(User).filter(User.email == "karthik@xtrocult.in").first()
+    vignesh = db.query(User).filter(User.email == "vignesh@xtrocult.in").first()
+    meera = db.query(User).filter(User.email == "meera@xtrocult.in").first()
+    ananya = db.query(User).filter(User.email == "ananya@xtrocult.in").first()
+
+    fallback_user = karthik or db.query(User).first()
+    if not fallback_user:
+        return
+
+    p1 = ForumPost(
+        author_id=(vignesh or fallback_user).id,
+        title="How Vada Chennai uses natural sodium light & tight corridors for tension",
+        movie_title="Vada Chennai",
+        category="Cinematography & Lighting",
+        body=(
+            "Rewatched the carrom-club and prison sequences this week. Notice how practical bulbs and "
+            "warm-cool contrast carry entire scenes without glossy fill light. For micro-budget Chennai shoots, "
+            "a single 60W bi-color tube + practical streetlights gets surprisingly close."
+        ),
+        tags=["Tamil Cinema", "Lighting", "Indie Craft"],
+        upvotes_count=14,
+        is_pinned=True,
+    )
+    p2 = ForumPost(
+        author_id=(karthik or fallback_user).id,
+        title="Non-linear puzzle editing in Maharaja vs Super Deluxe — what works in 15-min shorts?",
+        movie_title="Maharaja / Super Deluxe",
+        category="Screenplay & Story",
+        body=(
+            "Nonlinear timelines only land if each cut answers an emotional question rather than hiding info for shock. "
+            "How are indie writers here structuring twists inside short-film runtimes?"
+        ),
+        tags=["Screenwriting", "Editing", "Thriller"],
+        upvotes_count=9,
+    )
+    p3 = ForumPost(
+        author_id=(meera or fallback_user).id,
+        title="Using urban Chennai foley (MRTS trains, rain, filter coffee steam) as musical motif",
+        movie_title="Indie Sound Lab",
+        category="Sound & Music",
+        body=(
+            "Instead of wall-to-wall background score, rhythmically sampling street ambience makes low-budget films "
+            "feel rooted in a real place. Happy to share clean ambient stems with anyone cutting a short right now."
+        ),
+        tags=["Sound Design", "Foley", "Chennai"],
+        upvotes_count=11,
+    )
+    db.add_all([p1, p2, p3])
+    db.flush()
+
+    db.add_all(
+        [
+            ForumReply(
+                post_id=p1.id,
+                author_id=(karthik or fallback_user).id,
+                body="Completely agree — practical tungsten bulbs on location also save half the setup time on night shifts.",
+            ),
+            ForumReply(
+                post_id=p2.id,
+                author_id=(ananya or fallback_user).id,
+                body="As an actor, knowing the true chronological emotional beat before shooting out-of-order scenes makes a huge difference.",
+            ),
+        ]
+    )
     db.commit()

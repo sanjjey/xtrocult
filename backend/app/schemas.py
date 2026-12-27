@@ -422,3 +422,69 @@ class VerificationRequestOut(BaseModel):
 
 class VerificationReview(BaseModel):
     status: str  # approved, rejected
+
+
+# --- Movie Discussion Forum ---
+class ForumPostCreate(BaseModel):
+    title: str = Field(min_length=4, max_length=200)
+    movie_title: str = ""
+    category: str = "General Discussion"
+    body: str = Field(min_length=8, max_length=8000)
+    tags: list[str] = Field(default_factory=list)
+
+
+class ForumReplyCreate(BaseModel):
+    body: str = Field(min_length=2, max_length=4000)
+
+
+class ForumReplyOut(BaseModel):
+    id: int
+    post_id: int
+    author: CreatorMini
+    body: str
+    created_at: datetime
+
+
+class ForumPostOut(BaseModel):
+    id: int
+    author: CreatorMini
+    title: str
+    movie_title: str
+    category: str
+    body: str
+    tags: list[str]
+    upvotes_count: int
+    replies_count: int
+    viewer_has_upvoted: bool = False
+    is_pinned: bool = False
+    created_at: datetime
+    updated_at: datetime
+
+
+class ForumPostDetailOut(ForumPostOut):
+    replies: list[ForumReplyOut] = Field(default_factory=list)
+
+
+# --- AI Navigation & Guidance Assistant ---
+class AssistantHistoryMessage(BaseModel):
+    role: str  # user, assistant
+    content: str
+
+
+class AssistantChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    current_path: str = "/"
+    history: list[AssistantHistoryMessage] = Field(default_factory=list)
+
+
+class AssistantAction(BaseModel):
+    label: str
+    href: str
+    description: str = ""
+
+
+class AssistantChatResponse(BaseModel):
+    reply: str
+    actions: list[AssistantAction] = Field(default_factory=list)
+    suggested_prompts: list[str] = Field(default_factory=list)
+    mode: str = "guided"

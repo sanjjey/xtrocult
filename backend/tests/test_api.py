@@ -248,3 +248,77 @@ def test_seed_data_and_admin_moderation(client: TestClient):
     assert ov_res.json()["active_projects"] >= 3
     assert ov_res.json()["open_reports"] >= 1
 
+
+def test_movie_forum_and_ai_assistant(client: TestClient):
+    from app.seed import seed_database
+    from app.database import get_db
+
+    db_gen = app.dependency_overrides[get_db]()
+    db = next(db_gen)
+    try:
+        seed_database(db)
+    finally:
+        try:
+            next(db_gen)
+        except StopIteration:
+            pass
+
+    # Seeded forum posts load
+    posts_res = client.get("/api/forum/posts")
+    assert posts_res.status_code == 200
+    assert len(posts_res.json()) >= 3
+
+    # Login as Karthik to create post, upvote, and reply
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "karthik@xtrocult.in", "password": "xtrocult123"},
+    )
+    token = login_res.json()["access_token"]
+
+    create_res = client.post(
+        "/api/forum/posts",
+        headers=_auth_header(token),
+        json={
+            "title": "Staging long takes in busy Chennai markets",
+            "movie_title": "Kaithi",
+            "category": "Cinematography & Lighting",
+            "body": "Blocking extras and hiding crew reflections on wet asphalt.",
+            "tags": ["Action", "Staging"],
+        },
+    )
+    assert create_res.status_code == 201
+    post_id = create_res.json()["id"]
+
+    upvote_res = client.post(f"/api/forum/posts/{post_id}/upvote", headers=_auth_header(token))
+    assert upvote_res.status_code == 200
+    assert upvote_res.json()["upvotes_count"] == 1
+    assert upvote_res.json()["viewer_has_upvoted"] is True
+
+    reply_res = client.post(
+        f"/api/forum/posts/{post_id}/replies",
+        headers=_auth_header(token),
+        json={"body": "Wide 24mm lenses help keep foreground tension tight."},
+    )
+    assert reply_res.status_code == 201
+
+    detail_res = client.get(f"/api/forum/posts/{post_id}")
+    assert detail_res.status_code == 200
+    assert len(detail_res.json()["replies"]) == 1
+
+    # AI Assistant guidance + DB matching
+    ai_proj = client.post(
+        "/api/assistant/chat",
+        json={"message": "Find thriller projects in Chennai", "current_path": "/"},
+    )
+    assert ai_proj.status_code == 200
+    data = ai_proj.json()
+    assert "Midnight Local" in data["reply"]
+    assert any(a["href"].startswith("/projects/") for a in data["actions"])
+
+    ai_forum = client.post(
+        "/api/assistant/chat",
+        json={"message": "Take me to the movie discussion forum", "current_path": "/projects"},
+    )
+    assert ai_forum.status_code == 200
+    assert any(a["href"] == "/forum" for a in ai_forum.json()["actions"])
+

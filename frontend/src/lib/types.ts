@@ -258,3 +258,62 @@ export interface VerificationRequestItem {
   status: string;
   created_at: string;
 }
+
+export const FORUM_CATEGORIES = [
+  "Film Breakdown",
+  "Cinematography & Lighting",
+  "Screenplay & Story",
+  "Sound & Music",
+  "Chennai Indie Circuit",
+  "General Discussion",
+] as const;
+
+export interface ForumAuthorMini {
+  user_id: number;
+  display_name: string;
+  headline: string;
+  avatar_url: string;
+  location: string;
+  badges: VerificationBadges;
+}
+
+export interface ForumReply {
+  id: number;
+  post_id: number;
+  author: ForumAuthorMini;
+  body: string;
+  created_at: string;
+}
+
+export interface ForumPost {
+  id: number;
+  author: ForumAuthorMini;
+  title: string;
+  movie_title: string;
+  category: string;
+  body: string;
+  tags: string[];
+  upvotes_count: number;
+  replies_count: number;
+  viewer_has_upvoted: boolean;
+  is_pinned: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ForumPostDetail extends ForumPost {
+  replies: ForumReply[];
+}
+
+export interface AssistantAction {
+  label: string;
+  href: string;
+  description: string;
+}
+
+export interface AssistantChatResponse {
+  reply: string;
+  actions: AssistantAction[];
+  suggested_prompts: string[];
+  mode: string;
+}

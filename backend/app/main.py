@@ -5,8 +5,8 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.database import Base, SessionLocal, engine
-from app.routers import auth, collaborations, messaging, moderation, portfolios, profiles, projects
-from app.seed import seed_database
+from app.routers import assistant, auth, collaborations, forum, messaging, moderation, portfolios, profiles, projects
+from app.seed import ensure_forum_seed, seed_database
 
 
 @asynccontextmanager
@@ -16,6 +16,7 @@ async def lifespan(_: FastAPI):
         db = SessionLocal()
         try:
             seed_database(db)
+            ensure_forum_seed(db)
         finally:
             db.close()
     yield
@@ -47,6 +48,8 @@ app.include_router(projects.router)
 app.include_router(collaborations.router)
 app.include_router(messaging.router)
 app.include_router(moderation.router)
+app.include_router(forum.router)
+app.include_router(assistant.router)
 
 
 @app.get("/api/health")
