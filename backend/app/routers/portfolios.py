@@ -8,7 +8,7 @@ from app.config import settings
 from app.database import get_db
 from app.models import PortfolioItem, User
 from app.schemas import PortfolioItemCreate, PortfolioItemOut
-from app.security import get_current_user
+from app.security import get_current_user, get_current_user_optional
 
 router = APIRouter(prefix="/api/portfolios", tags=["portfolios"])
 
@@ -35,10 +35,15 @@ async def upload_media(
 
 
 @router.get("/user/{user_id}", response_model=list[PortfolioItemOut])
-def list_user_portfolio(user_id: int, db: Session = Depends(get_db)):
-    items = db.scalars(
-        select(PortfolioItem).where(PortfolioItem.user_id == user_id).order_by(PortfolioItem.created_at.desc())
-    ).all()
+def list_user_portfolio(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_current_user_optional),
+):
+    stmt = select(PortfolioItem).where(PortfolioItem.user_id == user_id)
+    if not current_user or (current_user.id != user_id and not current_user.is_admin):
+        stmt = stmt.where(PortfolioItem.visibility != "private")
+    items = db.scalars(stmt.order_by(PortfolioItem.created_at.desc())).all()
     return items
 
 
@@ -48,6 +53,8 @@ def add_portfolio_item(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if payload.visibility not in {"public", "private"}:
+        raise HTTPException(status_code=400, detail="visibility must be public or private")
     item = PortfolioItem(user_id=current_user.id, **payload.model_dump())
     db.add(item)
     db.commit()

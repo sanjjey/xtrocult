@@ -23,8 +23,11 @@ def build_creator_mini(user: User) -> CreatorMini:
     )
 
 
-def build_profile_summary(user: User, collaborations_count: int = 0) -> ProfileSummaryOut:
+def build_profile_summary(user: User, collaborations_count: int = 0, include_private: bool = False) -> ProfileSummaryOut:
     p = user.profile
+    visible_items = [
+        item for item in user.portfolio_items if include_private or item.visibility != "private"
+    ]
     return ProfileSummaryOut(
         user_id=user.id,
         display_name=p.display_name if p else user.email.split("@")[0],
@@ -43,17 +46,20 @@ def build_profile_summary(user: User, collaborations_count: int = 0) -> ProfileS
         credits=p.credits if p else [],
         onboarding_completed=p.onboarding_completed if p else False,
         badges=build_badges(user),
-        portfolio_count=len(user.portfolio_items),
+        portfolio_count=len(visible_items),
         collaborations_count=collaborations_count,
     )
 
 
 def build_profile_detail(user: User, include_private: bool = False, collaborations_count: int = 0) -> ProfileDetailOut:
-    summary = build_profile_summary(user, collaborations_count=collaborations_count)
+    summary = build_profile_summary(user, collaborations_count=collaborations_count, include_private=include_private)
+    visible_items = [
+        item for item in user.portfolio_items if include_private or item.visibility != "private"
+    ]
     return ProfileDetailOut(
         **summary.model_dump(),
         email=user.email if include_private else None,
         is_admin=user.is_admin if include_private else False,
         is_suspended=user.is_suspended if include_private else False,
-        portfolio_items=user.portfolio_items,
+        portfolio_items=visible_items,
     )

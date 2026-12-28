@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowBigUp, Film, MessageCircle, Pin, Plus, Search } from "lucide-react";
+import { ArrowBigUp, Film, Lock, MessageCircle, Pin, Plus, Search } from "lucide-react";
 import { apiFetch, buildQuery } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
 import { ClientOnly } from "@/components/ClientOnly";
@@ -16,12 +16,14 @@ export default function ForumPage() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
+  const [scope, setScope] = useState<"public" | "private">("public");
 
   // New discussion modal
   const [newOpen, setNewOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [movieTitle, setMovieTitle] = useState("");
   const [newCategory, setNewCategory] = useState<string>(FORUM_CATEGORIES[0]);
+  const [newVisibility, setNewVisibility] = useState<"public" | "private">("public");
   const [body, setBody] = useState("");
   const [tagsText, setTagsText] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -30,7 +32,7 @@ export default function ForumPage() {
   const loadPosts = useCallback(async () => {
     setLoading(true);
     try {
-      const qs = buildQuery({ q, category });
+      const qs = buildQuery({ q, category, scope });
       const data = await apiFetch<ForumPost[]>(`/api/forum/posts${qs}`);
       setPosts(data);
     } catch {
@@ -38,7 +40,7 @@ export default function ForumPage() {
     } finally {
       setLoading(false);
     }
-  }, [q, category]);
+  }, [q, category, scope]);
 
   useEffect(() => {
     loadPosts();
@@ -74,6 +76,7 @@ export default function ForumPage() {
           title,
           movie_title: movieTitle,
           category: newCategory,
+          visibility: newVisibility,
           body,
           tags: tagsText
             .split(",")
@@ -124,6 +127,29 @@ export default function ForumPage() {
       {/* Filters */}
       <ClientOnly fallback={<div className="card-panel h-24 animate-pulse p-4" />}>
         <div className="card-panel space-y-3 p-4">
+          {user && (
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setScope("public")}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
+                  scope === "public" ? "bg-amberfilm text-canvas" : "bg-canvas text-muted"
+                }`}
+              >
+                Community Discussions
+              </button>
+              <button
+                type="button"
+                onClick={() => setScope("private")}
+                className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                  scope === "private" ? "bg-amberfilm text-canvas" : "bg-canvas text-muted"
+                }`}
+              >
+                <Lock className="h-3 w-3" />
+                My Private Notes
+              </button>
+            </div>
+          )}
           <div className="relative">
             <Search className="absolute left-3 top-3 h-4 w-4 text-muted" />
             <input
@@ -198,6 +224,11 @@ export default function ForumPage() {
               {/* Post Body */}
               <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
+                  {post.visibility === "private" && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-terracotta/40 bg-terracotta/15 px-2 py-0.5 text-[10px] font-semibold text-terracotta">
+                      <Lock className="h-3 w-3" /> Private Note
+                    </span>
+                  )}
                   {post.is_pinned && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-amberfilm/15 px-2 py-0.5 text-[10px] font-semibold text-amberfilm">
                       <Pin className="h-3 w-3" /> Pinned
@@ -307,6 +338,17 @@ export default function ForumPage() {
                   ))}
                 </select>
               </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-muted">Visibility</label>
+              <select
+                value={newVisibility}
+                onChange={(e) => setNewVisibility(e.target.value as "public" | "private")}
+                className="input-field"
+              >
+                <option value="public">Public — Community Discussion</option>
+                <option value="private">Private — Personal Script / Film Note (only you)</option>
+              </select>
             </div>
             <div>
               <label className="mb-1 block text-xs text-muted">Your Thoughts / Breakdown *</label>

@@ -80,6 +80,7 @@ class PortfolioItemCreate(BaseModel):
     external_url: str = ""
     role_tag: str = ""
     is_self_produced: bool = True
+    visibility: str = "public"  # public, private
 
 
 class PortfolioItemOut(BaseModel):
@@ -94,6 +95,7 @@ class PortfolioItemOut(BaseModel):
     external_url: str
     role_tag: str
     is_self_produced: bool
+    visibility: str = "public"
     created_at: datetime
 
 
@@ -431,6 +433,7 @@ class ForumPostCreate(BaseModel):
     category: str = "General Discussion"
     body: str = Field(min_length=8, max_length=8000)
     tags: list[str] = Field(default_factory=list)
+    visibility: str = "public"  # public, private
 
 
 class ForumReplyCreate(BaseModel):
@@ -453,6 +456,7 @@ class ForumPostOut(BaseModel):
     category: str
     body: str
     tags: list[str]
+    visibility: str = "public"
     upvotes_count: int
     replies_count: int
     viewer_has_upvoted: bool = False
@@ -488,3 +492,106 @@ class AssistantChatResponse(BaseModel):
     actions: list[AssistantAction] = Field(default_factory=list)
     suggested_prompts: list[str] = Field(default_factory=list)
     mode: str = "guided"
+
+
+# --- Script IP Vault & Anti-Plagiarism ---
+class ScriptVaultCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=200)
+    logline: str = Field(default="", max_length=400)
+    content_text: str = Field(min_length=20, max_length=100000)
+    project_id: int | None = None
+    file_url: str = ""
+
+
+class ScriptAccessGrantCreate(BaseModel):
+    recipient_email: EmailStr
+
+
+class ScriptAccessGrantOut(BaseModel):
+    id: int
+    vault_entry_id: int
+    granted_to_user_id: int
+    recipient_name: str
+    recipient_email: str
+    nda_acknowledged: bool
+    acknowledged_at: datetime | None
+    is_revoked: bool
+    created_at: datetime
+
+
+class ScriptAccessLogOut(BaseModel):
+    id: int
+    viewer_id: int
+    viewer_name: str
+    action: str
+    watermark_tag: str
+    created_at: datetime
+
+
+class ScriptVaultEntryOut(BaseModel):
+    id: int
+    owner_id: int
+    owner_name: str
+    project_id: int | None
+    title: str
+    logline: str
+    file_url: str
+    sha256_hash: str
+    receipt_code: str
+    timestamp_iso: str
+    grants_count: int = 0
+    views_count: int = 0
+    grants: list[ScriptAccessGrantOut] = Field(default_factory=list)
+    access_logs: list[ScriptAccessLogOut] = Field(default_factory=list)
+    created_at: datetime
+
+
+class SharedScriptSummaryOut(BaseModel):
+    vault_entry_id: int
+    title: str
+    logline: str
+    owner_name: str
+    receipt_code: str
+    nda_acknowledged: bool
+    created_at: datetime
+
+
+class WatermarkedScriptOut(BaseModel):
+    vault_entry_id: int
+    title: str
+    logline: str
+    owner_name: str
+    receipt_code: str
+    sha256_hash: str
+    timestamp_iso: str
+    watermark_banner: str
+    content_text: str
+    file_url: str
+
+
+class ScriptVerifyRequest(BaseModel):
+    receipt_code: str = ""
+    sha256_hash: str = ""
+
+
+class ScriptVerifyResponse(BaseModel):
+    verified: bool
+    receipt_code: str = ""
+    sha256_hash: str = ""
+    timestamp_iso: str = ""
+    title: str = ""
+    owner_name: str = ""
+    legal_notice: str
+
+
+class SimilarityMatchOut(BaseModel):
+    target_type: str  # project, vault
+    target_id: int
+    title: str
+    creator_name: str
+    similarity_percent: int
+    overlap_phrases: list[str] = Field(default_factory=list)
+
+
+class SimilarityCheckRequest(BaseModel):
+    text: str = Field(min_length=20, max_length=100000)

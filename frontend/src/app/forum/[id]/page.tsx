@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowBigUp, ArrowLeft, Film, Send, Trash2 } from "lucide-react";
+import { ArrowBigUp, ArrowLeft, Film, Lock, Send, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
 import type { ForumPostDetail } from "@/lib/types";
@@ -106,6 +106,11 @@ export default function ForumPostDetailPage() {
       <div className="card-panel space-y-4 p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
+            {post.visibility === "private" && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-terracotta/40 bg-terracotta/15 px-2.5 py-0.5 text-xs font-semibold text-terracotta">
+                <Lock className="h-3 w-3" /> Private Note
+              </span>
+            )}
             <span className="text-xs font-semibold uppercase tracking-wider text-amberfilm">
               {post.category}
             </span>

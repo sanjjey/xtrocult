@@ -84,6 +84,7 @@ class PortfolioItem(Base):
     external_url: Mapped[str] = mapped_column(String(500), default="")
     role_tag: Mapped[str] = mapped_column(String(80), default="")
     is_self_produced: Mapped[bool] = mapped_column(Boolean, default=True)
+    visibility: Mapped[str] = mapped_column(String(40), default="public")  # public, private
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     user: Mapped["User"] = relationship(back_populates="portfolio_items")
@@ -300,6 +301,7 @@ class ForumPost(Base):
     category: Mapped[str] = mapped_column(String(80), default="General Discussion")
     body: Mapped[str] = mapped_column(Text, nullable=False)
     tags: Mapped[list[str]] = mapped_column(JSON, default=list)
+    visibility: Mapped[str] = mapped_column(String(40), default="public")  # public, private
     upvotes_count: Mapped[int] = mapped_column(Integer, default=0)
     is_pinned: Mapped[bool] = mapped_column(Boolean, default=False)
     is_removed: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -339,3 +341,59 @@ class ForumUpvote(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     post: Mapped["ForumPost"] = relationship(back_populates="upvotes")
+
+
+class ScriptVaultEntry(Base):
+    __tablename__ = "script_vault_entries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), nullable=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    logline: Mapped[str] = mapped_column(String(400), default="")
+    content_text: Mapped[str] = mapped_column(Text, nullable=False)
+    file_url: Mapped[str] = mapped_column(String(500), default="")
+    sha256_hash: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    receipt_code: Mapped[str] = mapped_column(String(40), unique=True, index=True, nullable=False)
+    timestamp_iso: Mapped[str] = mapped_column(String(64), nullable=False)
+    shingle_tokens: Mapped[list[str]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    owner: Mapped["User"] = relationship()
+    grants: Mapped[list["ScriptAccessGrant"]] = relationship(
+        back_populates="vault_entry", cascade="all, delete-orphan"
+    )
+    access_logs: Mapped[list["ScriptAccessLog"]] = relationship(
+        back_populates="vault_entry", cascade="all, delete-orphan", order_by="ScriptAccessLog.created_at.desc()"
+    )
+
+
+class ScriptAccessGrant(Base):
+    __tablename__ = "script_access_grants"
+    __table_args__ = (UniqueConstraint("vault_entry_id", "granted_to_user_id", name="uq_vault_grant"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    vault_entry_id: Mapped[int] = mapped_column(ForeignKey("script_vault_entries.id", ondelete="CASCADE"), index=True)
+    granted_to_user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    granted_by_user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    nda_acknowledged: Mapped[bool] = mapped_column(Boolean, default=False)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    is_revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    vault_entry: Mapped["ScriptVaultEntry"] = relationship(back_populates="grants")
+    recipient: Mapped["User"] = relationship(foreign_keys=[granted_to_user_id])
+
+
+class ScriptAccessLog(Base):
+    __tablename__ = "script_access_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    vault_entry_id: Mapped[int] = mapped_column(ForeignKey("script_vault_entries.id", ondelete="CASCADE"), index=True)
+    viewer_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    watermark_tag: Mapped[str] = mapped_column(String(240), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    vault_entry: Mapped["ScriptVaultEntry"] = relationship(back_populates="access_logs")
+    viewer: Mapped["User"] = relationship()

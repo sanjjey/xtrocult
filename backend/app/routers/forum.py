@@ -32,6 +32,7 @@ def _serialize_post(post: ForumPost, viewer_id: int | None) -> ForumPostOut:
         category=post.category,
         body=post.body,
         tags=post.tags or [],
+        visibility=post.visibility,
         upvotes_count=post.upvotes_count,
         replies_count=len(active_replies),
         viewer_has_upvoted=has_upvoted,
@@ -46,6 +47,7 @@ def list_forum_posts(
     q: str | None = Query(default=None),
     category: str | None = Query(default=None),
     movie_title: str | None = Query(default=None),
+    scope: str = Query(default="public"),  # public, private, all
     db: Session = Depends(get_db),
     current_user: User | None = Depends(get_current_user_optional),
 ):
@@ -71,6 +73,16 @@ def list_forum_posts(
 
     results: list[ForumPostOut] = []
     for post in posts:
+        if scope == "private":
+            if not viewer_id or post.author_id != viewer_id or post.visibility != "private":
+                continue
+        elif scope == "all":
+            if post.visibility == "private" and post.author_id != viewer_id:
+                continue
+        else:
+            if post.visibility == "private":
+                continue
+
         if cat_lower and post.category.lower() != cat_lower:
             continue
         if movie_lower and movie_lower not in post.movie_title.lower():
@@ -91,6 +103,8 @@ def create_forum_post(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if payload.visibility not in {"public", "private"}:
+        raise HTTPException(status_code=400, detail="visibility must be public or private")
     post = ForumPost(
         author_id=current_user.id,
         title=payload.title.strip(),
@@ -98,6 +112,7 @@ def create_forum_post(
         category=payload.category.strip() or "General Discussion",
         body=payload.body.strip(),
         tags=[t.strip() for t in payload.tags if t.strip()],
+        visibility=payload.visibility,
     )
     db.add(post)
     db.commit()
@@ -128,6 +143,10 @@ def get_forum_post(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Discussion post not found")
 
     viewer_id = current_user.id if current_user else None
+    is_admin = bool(current_user and current_user.is_admin)
+    if post.visibility == "private" and post.author_id != viewer_id and not is_admin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Private discussion note")
+
     base = _serialize_post(post, viewer_id)
     replies = [_serialize_reply(r) for r in post.replies if not r.is_removed]
     return ForumPostDetailOut(**base.model_dump(), replies=replies)

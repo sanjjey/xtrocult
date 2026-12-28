@@ -71,6 +71,7 @@ export interface PortfolioItem {
   external_url: string;
   role_tag: string;
   is_self_produced: boolean;
+  visibility?: "public" | "private";
   created_at: string;
 }
 
@@ -293,6 +294,7 @@ export interface ForumPost {
   category: string;
   body: string;
   tags: string[];
+  visibility?: "public" | "private";
   upvotes_count: number;
   replies_count: number;
   viewer_has_upvoted: boolean;
@@ -316,4 +318,85 @@ export interface AssistantChatResponse {
   actions: AssistantAction[];
   suggested_prompts: string[];
   mode: string;
+}
+
+export interface ScriptAccessGrant {
+  id: number;
+  vault_entry_id: number;
+  granted_to_user_id: number;
+  recipient_name: string;
+  recipient_email: string;
+  nda_acknowledged: boolean;
+  acknowledged_at: string | null;
+  is_revoked: boolean;
+  created_at: string;
+}
+
+export interface ScriptAccessLog {
+  id: number;
+  viewer_id: number;
+  viewer_name: string;
+  action: string;
+  watermark_tag: string;
+  created_at: string;
+}
+
+export interface ScriptVaultEntry {
+  id: number;
+  owner_id: number;
+  owner_name: string;
+  project_id: number | null;
+  title: string;
+  logline: string;
+  file_url: string;
+  sha256_hash: string;
+  receipt_code: string;
+  timestamp_iso: string;
+  grants_count: number;
+  views_count: number;
+  grants: ScriptAccessGrant[];
+  access_logs: ScriptAccessLog[];
+  created_at: string;
+}
+
+export interface SharedScriptSummary {
+  vault_entry_id: number;
+  title: string;
+  logline: string;
+  owner_name: string;
+  receipt_code: string;
+  nda_acknowledged: boolean;
+  created_at: string;
+}
+
+export interface WatermarkedScript {
+  vault_entry_id: number;
+  title: string;
+  logline: string;
+  owner_name: string;
+  receipt_code: string;
+  sha256_hash: string;
+  timestamp_iso: string;
+  watermark_banner: string;
+  content_text: string;
+  file_url: string;
+}
+
+export interface ScriptVerifyResponse {
+  verified: boolean;
+  receipt_code: string;
+  sha256_hash: string;
+  timestamp_iso: string;
+  title: string;
+  owner_name: string;
+  legal_notice: string;
+}
+
+export interface SimilarityMatch {
+  target_type: string;
+  target_id: number;
+  title: string;
+  creator_name: string;
+  similarity_percent: number;
+  overlap_phrases: string[];
 }

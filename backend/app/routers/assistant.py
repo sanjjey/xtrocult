@@ -18,6 +18,7 @@ PLATFORM_MAP = [
     ("Publish Project", "/projects/new", "Create a project brief with transparent role compensation and terms."),
     ("Explore People", "/people", "Search directors, actors, cinematographers, editors, and musicians."),
     ("Movie Forum", "/forum", "Discuss cinema craft, film breakdowns, lighting, scripts, and screenings."),
+    ("Script IP Vault", "/vault", "Timestamp scripts with SHA-256 receipts, watermarked sharing, and plagiarism scan."),
     ("Invitations & Applications", "/invitations", "Respond to invites or track your submitted applications."),
     ("Messages", "/messages", "Chat 1-on-1 or in project crew rooms."),
     ("My Profile & Portfolio", "/profile", "Edit multi-role identity, skills, availability, and upload reels."),
@@ -60,7 +61,7 @@ def _search_db(db: Session, query_text: str) -> tuple[list[Project], list[User],
     forum_posts = (
         db.scalars(
             select(ForumPost)
-            .where(ForumPost.is_removed.is_(False))
+            .where(ForumPost.is_removed.is_(False), ForumPost.visibility == "public")
             .order_by(ForumPost.upvotes_count.desc(), ForumPost.created_at.desc())
         )
         .unique()
@@ -181,6 +182,11 @@ def _build_guided_response(
             "Use **Messages** (`/messages`) for 1-on-1 DMs and project-specific crew chat rooms — all kept inside Xtrocult for safety."
         )
         actions.append(AssistantAction(label="Open Messages", href="/messages", description="View 1-on-1 and crew threads"))
+    elif any(w in msg for w in ("plagiarism", "copy", "steal", "copyright", "vault", "watermark", "nda", "script")):
+        lines.append(
+            "Use the **Script IP Vault** (`/vault`) to timestamp your script with a cryptographic **SHA-256 receipt**, share privately with **per-viewer watermarking + confidentiality acknowledgment**, and scan public projects for overlapping text."
+        )
+        actions.append(AssistantAction(label="Open Script IP Vault", href="/vault", description="Timestamp & protect scripts"))
     elif any(w in msg for w in ("report", "fake", "scam", "safe", "trust", "unpaid", "paid", "payment", "contract")):
         lines.append(
             "Every project displays a **Collaboration Transparency Checklist** (compensation type, guaranteed screen credits, deliverables) — note it's a clarity checklist, not a legal contract. You can report suspicious projects or users directly from their detail page."

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { MapPin, Plus, Search } from "lucide-react";
+import { Lock, MapPin, Plus, Search } from "lucide-react";
 import { apiFetch, buildQuery } from "@/lib/api";
 import { ClientOnly } from "@/components/ClientOnly";
 import {
@@ -145,7 +145,14 @@ export default function ExploreProjectsPage() {
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-amberfilm">
                     {p.category} · {p.genre}
                   </span>
-                  <StageBadge stage={p.stage} />
+                  <div className="flex items-center gap-1.5">
+                    {p.visibility !== "public" && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-terracotta/40 bg-terracotta/15 px-2 py-0.5 text-[10px] capitalize text-terracotta">
+                        <Lock className="h-2.5 w-2.5" /> {p.visibility.replace("_", " ")}
+                      </span>
+                    )}
+                    <StageBadge stage={p.stage} />
+                  </div>
                 </div>
                 <h2 className="text-lg font-semibold text-ink group-hover:text-amberfilm">
                   {p.title}

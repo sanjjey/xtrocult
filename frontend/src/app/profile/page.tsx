@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Upload } from "lucide-react";
+import { Lock, Plus, Trash2, Upload } from "lucide-react";
 import { apiFetch, resolveMediaUrl } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
-import { COLLAB_PREFS, CREATIVE_ROLES, PROJECT_GENRES } from "@/lib/types";
+import { COLLAB_PREFS, CREATIVE_ROLES, PROJECT_GENRES, type Project } from "@/lib/types";
 import { VerificationBadgeRow } from "@/components/Badges";
 
 export default function MyProfilePage() {
@@ -32,6 +32,8 @@ export default function MyProfilePage() {
   const [itemExternalUrl, setItemExternalUrl] = useState("");
   const [itemMediaUrl, setItemMediaUrl] = useState("");
   const [itemSelfProduced, setItemSelfProduced] = useState(true);
+  const [itemVisibility, setItemVisibility] = useState<"public" | "private">("public");
+  const [myProjects, setMyProjects] = useState<Project[]>([]);
 
   const [banner, setBanner] = useState("");
   const [saving, setSaving] = useState(false);
@@ -50,6 +52,9 @@ export default function MyProfilePage() {
     setCollabPrefs(user.collaboration_prefs);
     setInstagram(user.social_links?.instagram || "");
     setYoutube(user.social_links?.youtube || "");
+    apiFetch<Project[]>(`/api/projects?creator_id=${user.user_id}&include_all_statuses=true`)
+      .then(setMyProjects)
+      .catch(() => {});
   }, [user]);
 
   if (!user) {
@@ -123,12 +128,14 @@ export default function MyProfilePage() {
         external_url: itemExternalUrl,
         role_tag: itemRoleTag,
         is_self_produced: itemSelfProduced,
+        visibility: itemVisibility,
       }),
     });
     setItemTitle("");
     setItemDesc("");
     setItemExternalUrl("");
     setItemMediaUrl("");
+    setItemVisibility("public");
     await refreshUser();
     setBanner("Portfolio item added.");
   };
@@ -437,6 +444,17 @@ export default function MyProfilePage() {
                 className="input-field"
               />
             </div>
+            <div>
+              <label className="mb-1 block text-xs text-muted">Visibility</label>
+              <select
+                value={itemVisibility}
+                onChange={(e) => setItemVisibility(e.target.value as "public" | "private")}
+                className="input-field"
+              >
+                <option value="public">Public — Visible on profile</option>
+                <option value="private">Private — Vault only (hidden from public)</option>
+              </select>
+            </div>
             <label className="flex items-center gap-2 text-xs text-ink">
               <input
                 type="checkbox"
@@ -458,7 +476,14 @@ export default function MyProfilePage() {
               <div key={item.id} className="rounded-lg border border-white/10 bg-canvas p-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs font-semibold text-ink">{item.title}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs font-semibold text-ink">{item.title}</p>
+                      {item.visibility === "private" && (
+                        <span className="inline-flex items-center gap-1 rounded bg-terracotta/15 px-1.5 py-0.5 text-[10px] text-terracotta">
+                          <Lock className="h-2.5 w-2.5" /> Private
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[11px] text-amberfilm">{item.role_tag}</p>
                   </div>
                   <button
@@ -479,6 +504,38 @@ export default function MyProfilePage() {
                 )}
               </div>
             ))}
+          </div>
+
+          <div className="card-panel space-y-3 p-6">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-ink">
+                My Projects ({myProjects.length})
+              </h3>
+              <Link href="/projects/new" className="text-xs text-amberfilm hover:underline">
+                + New
+              </Link>
+            </div>
+            {myProjects.length === 0 ? (
+              <p className="text-xs text-muted">No published or private projects yet.</p>
+            ) : (
+              myProjects.map((proj) => (
+                <Link
+                  key={proj.id}
+                  href={`/projects/${proj.id}`}
+                  className="block rounded-lg border border-white/10 bg-canvas p-3 hover:border-amberfilm/40"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-ink">{proj.title}</p>
+                    <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] capitalize text-amberfilm">
+                      {proj.visibility.replace("_", " ")}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-muted">
+                    {proj.category} · {proj.genre} · {proj.status}
+                  </p>
+                </Link>
+              ))
+            )}
           </div>
         </div>
       </div>
