@@ -37,6 +37,7 @@ export default function HomePage() {
     <div className="space-y-14">
       {/* Editorial Hero */}
       <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#161920] via-surface to-[#191410] p-8 sm:p-12">
+        <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
         <div className="max-w-3xl space-y-5">
           <div className="inline-flex items-center gap-2 rounded-full border border-amberfilm/30 bg-amberfilm/10 px-3 py-1 text-xs font-medium text-amberfilm">
             <Sparkles className="h-3.5 w-3.5" />
@@ -64,6 +65,16 @@ export default function HomePage() {
               Discover Talent
             </Link>
           </div>
+        </div>
+        <div className="hidden shrink-0 items-center justify-center lg:flex">
+          <div className="rounded-2xl border border-amberfilm/20 bg-canvas/70 p-6 shadow-2xl">
+            <img
+              src="/logo.png"
+              alt="Xtrocult Emblem"
+              className="h-36 w-36 object-contain"
+            />
+          </div>
+        </div>
         </div>
 
         <div className="mt-10 grid gap-4 border-t border-white/10 pt-6 sm:grid-cols-3">

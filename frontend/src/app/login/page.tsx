@@ -44,6 +44,7 @@ export default function LoginPage() {
   return (
     <div className="mx-auto max-w-md space-y-6 py-8">
       <div className="space-y-2 text-center">
+        <img src="/logo.png" alt="Xtrocult" className="mx-auto h-14 w-14 object-contain" />
         <h1 className="font-serif text-3xl text-ink">Welcome back to Xtrocult</h1>
         <p className="text-sm text-muted">Sign in to manage projects, applications, and messages.</p>
       </div>

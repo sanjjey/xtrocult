@@ -78,9 +78,11 @@ export function Navbar() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amberfilm font-serif text-lg font-bold text-canvas">
-              X
-            </span>
+            <img
+              src="/logo.png"
+              alt="Xtrocult"
+              className="h-9 w-9 rounded-lg object-contain"
+            />
             <div className="leading-tight">
               <span className="block text-sm font-bold tracking-wide text-ink">XTROCULT</span>
               <span className="block text-[10px] uppercase tracking-widest text-amberfilm">

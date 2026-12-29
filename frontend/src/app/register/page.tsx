@@ -57,6 +57,7 @@ export default function RegisterPage() {
   return (
     <div className="mx-auto max-w-lg space-y-6 py-6">
       <div className="space-y-2 text-center">
+        <img src="/logo.png" alt="Xtrocult" className="mx-auto h-14 w-14 object-contain" />
         <h1 className="font-serif text-3xl text-ink">Join the Creative Community</h1>
         <p className="text-sm text-muted">
           Multi-role identity — no prior studio credits required to start.
