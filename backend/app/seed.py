@@ -450,6 +450,193 @@ def seed_database(db: Session) -> None:
 
     db.commit()
     ensure_forum_seed(db)
+    ensure_extra_examples(db)
+
+
+def ensure_extra_examples(db: Session) -> None:
+    if db.query(Project).count() >= 6:
+        return
+
+    demo_password = hash_password("xtrocult123")
+
+    divya = db.query(User).filter(User.email == "divya@xtrocult.in").first()
+    if not divya:
+        divya = User(
+            email="divya@xtrocult.in",
+            password_hash=demo_password,
+            email_verified=True,
+            phone_verified=True,
+            identity_verified=True,
+            portfolio_reviewed=True,
+        )
+        db.add(divya)
+        db.flush()
+        db.add(
+            Profile(
+                user_id=divya.id,
+                display_name="Divya Sundar",
+                headline="Screenwriter & Tamil Lyricist · Character Dramas & Web Pilots",
+                location="Nungambakkam, Chennai",
+                bio="Writes grounded bilingual scripts and indie song lyrics. Open to writers rooms and paid/negotiable pilot collaborations.",
+                experience_level="experienced",
+                roles=["Scriptwriter", "Other"],
+                specializations=["Tamil Dialogues", "Lyric Writing", "Pilot Bibles"],
+                skills=["Final Draft", "Story Structure", "Tamil Lyricism"],
+                genres=["Drama", "Comedy", "Romance"],
+                collaboration_prefs=["paid", "negotiable", "remote"],
+                availability="available",
+                social_links={"instagram": "@divyawrites.chn"},
+                credits=[{"title": "Madras Monsoon (Anthology)", "role": "Co-Writer", "year": "2025"}],
+                onboarding_completed=True,
+            )
+        )
+
+    pranav = db.query(User).filter(User.email == "pranav@xtrocult.in").first()
+    if not pranav:
+        pranav = User(
+            email="pranav@xtrocult.in",
+            password_hash=demo_password,
+            email_verified=True,
+            phone_verified=True,
+        )
+        db.add(pranav)
+        db.flush()
+        db.add(
+            Profile(
+                user_id=pranav.id,
+                display_name="Pranav Menon",
+                headline="Indie Line Producer & Assistant Director · Scheduling & Locations",
+                location="Alwarpet, Chennai",
+                bio="Helps first-time directors plan realistic shoot schedules, location permissions, and micro-budgets.",
+                experience_level="intermediate",
+                roles=["Producer", "Director"],
+                specializations=["Line Production", "Location Scouting"],
+                skills=["Call Sheets", "Budgeting", "Set Management"],
+                genres=["Drama", "Documentary", "Action"],
+                collaboration_prefs=["paid", "negotiable", "on_location"],
+                availability="selectively_available",
+                onboarding_completed=True,
+            )
+        )
+
+    db.flush()
+
+    proj4 = Project(
+        creator_id=divya.id,
+        title="Rain Over Anna Flyover",
+        logline="Two estranged college friends share a stalled cab during Chennai's December floods.",
+        description="Intimate 25-minute single-location drama focused on crisp dialogue and natural rain sound.",
+        story_concept="Warm, bittersweet chamber piece inspired by 90s indie cinema.",
+        category="Short Film",
+        genre="Drama",
+        location="Nungambakkam, Chennai",
+        work_mode="on_location",
+        expected_schedule="3 weekend evenings",
+        stage="pre_production",
+        budget_summary="₹60,000 indie grant + meals/travel",
+        compensation_summary="paid",
+        visibility="public",
+        status="active",
+        applications_open=True,
+    )
+    proj5 = Project(
+        creator_id=pranav.id,
+        title="Pixel & Kuthu (Comedy Web Pilot)",
+        logline="A struggling wedding videographer accidentally edits a viral indie music meme.",
+        description="Fast-paced 3-episode Tamil/English comedy pilot for YouTube release.",
+        story_concept="Vibrant handheld mockumentary energy.",
+        category="Web Series",
+        genre="Comedy",
+        location="Velachery, Chennai",
+        work_mode="hybrid",
+        expected_schedule="2 weekends next month",
+        stage="idea",
+        budget_summary="Passion pilot · Revenue & credit split",
+        compensation_summary="unpaid",
+        visibility="public",
+        status="active",
+        applications_open=True,
+    )
+    proj6 = Project(
+        creator_id=pranav.id,
+        title="Echoes of Royapuram",
+        logline="Short documentary profiling third-generation boatbuilders in North Chennai.",
+        description="Picture-locked 16-minute doc seeking remote sound & score polish before festival run.",
+        story_concept="Observational verité with minimal voiceover.",
+        category="Documentary",
+        genre="Documentary",
+        location="Royapuram, Chennai (Remote Post OK)",
+        work_mode="remote",
+        expected_schedule="2 weeks flexible remote",
+        stage="post_production",
+        budget_summary="₹18,000 post-production stipend",
+        compensation_summary="paid",
+        visibility="public",
+        status="active",
+        applications_open=True,
+    )
+    db.add_all([proj4, proj5, proj6])
+    db.flush()
+
+    db.add_all(
+        [
+            ProjectRole(
+                project_id=proj4.id,
+                role_name="Supporting Actor",
+                count_required=2,
+                compensation_type="paid",
+                compensation_details="₹4,000 per actor + meals",
+                experience_requirement="beginner",
+                requirements="Natural Tamil-English conversational delivery.",
+            ),
+            ProjectRole(
+                project_id=proj4.id,
+                role_name="Art Director",
+                count_required=1,
+                compensation_type="negotiable",
+                compensation_details="Kit covered + honorarium",
+                experience_requirement="intermediate",
+                requirements="Car interior rain dressing & props.",
+            ),
+            ProjectRole(
+                project_id=proj5.id,
+                role_name="Lead Actor",
+                count_required=2,
+                compensation_type="unpaid",
+                compensation_details="Credit + reel clips + meals",
+                experience_requirement="beginner",
+                requirements="Great comic timing; beginners welcome.",
+            ),
+            ProjectRole(
+                project_id=proj5.id,
+                role_name="Editor",
+                count_required=1,
+                compensation_type="unpaid",
+                compensation_details="Co-creator credit",
+                experience_requirement="any",
+                requirements="Snappy comedic pacing.",
+            ),
+            ProjectRole(
+                project_id=proj6.id,
+                role_name="Music Director",
+                count_required=1,
+                compensation_type="paid",
+                compensation_details="₹10,000 flat remote",
+                experience_requirement="intermediate",
+                requirements="Subtle acoustic / coastal ambience.",
+            ),
+            ProjectRole(
+                project_id=proj6.id,
+                role_name="Sound Designer",
+                count_required=1,
+                compensation_type="paid",
+                compensation_details="₹8,000 flat remote",
+                experience_requirement="experienced",
+                requirements="Dialogue cleanup + 5.1 festival mix.",
+            ),
+        ]
+    )
+    db.commit()
 
 
 def ensure_forum_seed(db: Session) -> None:

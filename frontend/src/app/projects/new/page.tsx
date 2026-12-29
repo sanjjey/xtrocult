@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
 import { CREATIVE_ROLES, PROJECT_CATEGORIES, PROJECT_GENRES, PROJECT_STAGES } from "@/lib/types";
@@ -47,6 +47,55 @@ export default function CreateProjectPage() {
   ]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [aiIdea, setAiIdea] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiStatus, setAiStatus] = useState("");
+
+  const handleAiPrefill = async (ideaOverride?: string) => {
+    const prompt = (ideaOverride ?? aiIdea).trim();
+    if (prompt.length < 8 || aiLoading) return;
+    setAiLoading(true);
+    setAiStatus("");
+    setError("");
+    try {
+      const res = await apiFetch<{
+        title: string;
+        logline: string;
+        description: string;
+        story_concept: string;
+        category: string;
+        genre: string;
+        location: string;
+        work_mode: string;
+        expected_schedule: string;
+        stage: string;
+        budget_summary: string;
+        compensation_summary: string;
+        roles: RoleDraft[];
+      }>("/api/assistant/prefill-project", {
+        method: "POST",
+        body: JSON.stringify({ idea: prompt }),
+      });
+      setTitle(res.title);
+      setLogline(res.logline);
+      setDescription(res.description);
+      setStoryConcept(res.story_concept);
+      setCategory(res.category);
+      setGenre(res.genre);
+      setLocation(res.location);
+      setWorkMode(res.work_mode);
+      setExpectedSchedule(res.expected_schedule);
+      setStage(res.stage);
+      setBudgetSummary(res.budget_summary);
+      setCompensationSummary(res.compensation_summary);
+      if (res.roles?.length) setRoles(res.roles);
+      setAiStatus("Form auto-filled from your brief! Review any field below before publishing.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not auto-fill brief");
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   if (!user) {
     return (
@@ -131,11 +180,72 @@ export default function CreateProjectPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="font-serif text-3xl text-ink">Publish a Creative Project</h1>
+        <h1 className="font-serif text-3xl font-bold text-ink">Publish a Creative Project</h1>
         <p className="text-sm text-muted">
-          Be clear about project stage, shoot schedule, and compensation so collaborators can commit
-          with confidence.
+          Describe your idea to AI Quick-Fill or fill the brief manually below.
         </p>
+      </div>
+
+      {/* AI Auto-Prefill Assistant */}
+      <div className="card-panel border-amberfilm/30 bg-gradient-to-br from-[#171A21] to-surface p-6 space-y-3">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amberfilm">
+          <Sparkles className="h-4 w-4" />
+          AI Quick-Fill — Paste Your Idea & Requirements
+        </div>
+        <p className="text-xs text-muted">
+          Write 1–3 sentences about your story, mood, shoot city, schedule, and crew you need — AI
+          pre-fills title, category, genre, budget, and every required role automatically.
+        </p>
+        <textarea
+          rows={3}
+          value={aiIdea}
+          onChange={(e) => setAiIdea(e.target.value)}
+          className="input-field"
+          placeholder='e.g., Shooting a 12-min neo-noir thriller "Last Bus from Koyambedu" in Chennai over 3 night shifts next month. Need 2 actors (beginners welcome), a DOP with camera (paid ₹10k), and an experimental music director.'
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              'Shooting a sci-fi short "Neon Auto" in Adyar, Chennai on weekends, need 2 actors and a paid DOP (₹8k) + remote editor',
+              "Passion music video on Besant Nagar beach at dawn, need 1 actor, videographer & colorist, credit + meals covered",
+            ].map((sample, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => {
+                  setAiIdea(sample);
+                  handleAiPrefill(sample);
+                }}
+                className="rounded-full border border-white/10 bg-canvas px-2.5 py-1 text-[11px] text-muted hover:border-amberfilm/40 hover:text-ink"
+              >
+                Try sample #{i + 1}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            disabled={aiLoading || aiIdea.trim().length < 8}
+            onClick={() => handleAiPrefill()}
+            className="btn-primary py-2 text-xs"
+          >
+            {aiLoading ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Extracting...
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-3.5 w-3.5" />
+                Auto-Fill Project Form
+              </>
+            )}
+          </button>
+        </div>
+        {aiStatus && (
+          <p className="rounded-lg border border-sage/40 bg-sage/10 px-3 py-2 text-xs text-sage">
+            {aiStatus}
+          </p>
+        )}
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">

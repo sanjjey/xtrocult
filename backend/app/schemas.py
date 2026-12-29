@@ -595,3 +595,24 @@ class SimilarityMatchOut(BaseModel):
 
 class SimilarityCheckRequest(BaseModel):
     text: str = Field(min_length=20, max_length=100000)
+
+
+class ProjectPrefillRequest(BaseModel):
+    idea: str = Field(min_length=8, max_length=3000)
+
+
+class ProjectPrefillResponse(BaseModel):
+    title: str
+    logline: str
+    description: str
+    story_concept: str
+    category: str
+    genre: str
+    location: str
+    work_mode: str
+    expected_schedule: str
+    stage: str
+    budget_summary: str
+    compensation_summary: str
+    roles: list[ProjectRoleCreate]
+    mode: str = "guided"

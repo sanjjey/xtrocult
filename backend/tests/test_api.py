@@ -457,3 +457,39 @@ def test_script_vault_and_anti_plagiarism(client: TestClient):
     assert matches_res.status_code == 200
     assert any(m["title"] == "Midnight Local (MRTS)" for m in matches_res.json())
 
+
+def test_ai_prefill_and_extra_seed_examples(client: TestClient):
+    from app.seed import ensure_extra_examples, seed_database
+    from app.database import get_db
+
+    db_gen = app.dependency_overrides[get_db]()
+    db = next(db_gen)
+    try:
+        seed_database(db)
+        ensure_extra_examples(db)
+    finally:
+        try:
+            next(db_gen)
+        except StopIteration:
+            pass
+
+    projs = client.get("/api/projects")
+    assert projs.status_code == 200
+    assert len(projs.json()) >= 6
+
+    prefill = client.post(
+        "/api/assistant/prefill-project",
+        json={
+            "idea": 'Shooting a sci-fi short "Neon Auto" in Adyar, Chennai on weekends, need 2 actors and a paid DOP (₹8k) + remote editor'
+        },
+    )
+    assert prefill.status_code == 200
+    data = prefill.json()
+    assert data["title"] == "Neon Auto"
+    assert data["genre"] == "Sci-Fi"
+    assert "Adyar" in data["location"]
+    role_names = [r["role_name"] for r in data["roles"]]
+    assert "Lead Actor" in role_names
+    assert "Cinematographer" in role_names
+    assert "Editor" in role_names
+

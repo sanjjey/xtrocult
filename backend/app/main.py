@@ -7,7 +7,7 @@ from sqlalchemy import inspect, text
 from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.routers import assistant, auth, collaborations, forum, messaging, moderation, portfolios, profiles, projects, vault
-from app.seed import ensure_forum_seed, seed_database
+from app.seed import ensure_extra_examples, ensure_forum_seed, seed_database
 
 
 def _ensure_schema_columns() -> None:
@@ -29,6 +29,7 @@ async def lifespan(_: FastAPI):
         try:
             seed_database(db)
             ensure_forum_seed(db)
+            ensure_extra_examples(db)
         finally:
             db.close()
     yield

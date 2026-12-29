@@ -1,3 +1,4 @@
+import json
 import re
 import httpx
 from fastapi import APIRouter, Depends
@@ -7,7 +8,14 @@ from sqlalchemy.orm import Session, joinedload
 from app.config import settings
 from app.database import get_db
 from app.models import ForumPost, Profile, Project, User
-from app.schemas import AssistantAction, AssistantChatRequest, AssistantChatResponse
+from app.schemas import (
+    AssistantAction,
+    AssistantChatRequest,
+    AssistantChatResponse,
+    ProjectPrefillRequest,
+    ProjectPrefillResponse,
+    ProjectRoleCreate,
+)
 from app.security import get_current_user_optional
 
 router = APIRouter(prefix="/api/assistant", tags=["assistant"])
@@ -344,3 +352,198 @@ async def assistant_chat(
     matched_projects, matched_users, matched_posts = _search_db(db, payload.message)
     guided = _build_guided_response(payload, current_user, matched_projects, matched_users, matched_posts)
     return await _maybe_enhance_with_gemini(payload, guided, matched_projects, matched_users, matched_posts)
+
+
+def _heuristic_prefill_project(idea_text: str) -> ProjectPrefillResponse:
+    raw = idea_text.strip()
+    lower = raw.lower()
+
+    # Category detection
+    category = "Short Film"
+    for keywords, cat in [
+        (("music video", "song", "track", "album"), "Music Video"),
+        (("ad film", "commercial", "spec ad", "brand"), "Ad Film"),
+        (("feature", "full length", "90 min", "feature film"), "Feature Indie"),
+        (("documentary", "docu", "non-fiction"), "Documentary"),
+        (("web series", "episode", "pilot"), "Web Series"),
+        (("theatre", "stage play", "drama play"), "Theatre"),
+        (("photo", "photoshoot", "editorial shoot"), "Photography"),
+    ]:
+        if any(k in lower for k in keywords):
+            category = cat
+            break
+
+    # Genre detection
+    genre = "Drama"
+    for keywords, g in [
+        (("thriller", "suspense", "mystery", "psychological"), "Thriller"),
+        (("sci-fi", "scifi", "science fiction", "futuristic", "space", "time"), "Sci-Fi"),
+        (("neo-noir", "noir", "crime"), "Neo-Noir"),
+        (("horror", "ghost", "supernatural"), "Thriller"),
+        (("comedy", "satire", "funny"), "Comedy"),
+        (("action", "fight", "stunt", "chase"), "Action"),
+        (("romance", "love", "romantic"), "Romance"),
+        (("experimental", "abstract", "poetic", "avant"), "Experimental"),
+        (("documentary", "real story"), "Documentary"),
+    ]:
+        if any(k in lower for k in keywords):
+            genre = g
+            break
+
+    # Stage detection
+    stage = "idea"
+    if any(k in lower for k in ("script ready", "locked script", "pre-production", "casting", "next month", "shooting soon")):
+        stage = "pre_production"
+    elif any(k in lower for k in ("already shot", "post-production", "editing", "color grading", "sound mix")):
+        stage = "post_production"
+    elif any(k in lower for k in ("currently shooting", "on set", "in production")):
+        stage = "production"
+
+    # Work mode & Location
+    work_mode = "on_location"
+    if "remote" in lower and ("only" in lower or "online" in lower or "post" in lower):
+        work_mode = "remote"
+    elif "hybrid" in lower or ("remote" in lower and "shoot" in lower):
+        work_mode = "hybrid"
+
+    location = "Chennai, Tamil Nadu"
+    for city in ("Pondicherry", "Puducherry", "Mylapore", "Adyar", "Velachery", "Besant Nagar", "Coimbatore", "Madurai", "Bengaluru", "Mumbai", "Kochi", "Hyderabad", "Chennai"):
+        if city.lower() in lower:
+            location = f"{city}, Tamil Nadu" if city in {"Mylapore", "Adyar", "Velachery", "Besant Nagar"} else city
+            break
+
+    # Compensation detection
+    comp_summary = "negotiable"
+    if any(k in lower for k in ("unpaid", "passion project", "no budget", "credit only", "student film")):
+        comp_summary = "unpaid"
+    elif any(k in lower for k in ("paid", "stipend", "budget", "₹", "rs", "inr", "honorarium")):
+        comp_summary = "paid"
+
+    budget_match = re.search(r"(?:₹|rs\.?|inr)\s?[\d,]+k?", raw, flags=re.IGNORECASE)
+    budget_summary = (
+        f"Estimated budget / honorarium: {budget_match.group(0)}"
+        if budget_match
+        else ("Meals, travel & credits covered" if comp_summary == "unpaid" else "Flexible indie crew support")
+    )
+
+    # Schedule extraction
+    schedule_match = re.search(r"((?:\d+\s*(?:days?|nights?|weeks?|weekends?))|(?:next\s+(?:month|week))|(?:weekends?))", raw, flags=re.IGNORECASE)
+    expected_schedule = schedule_match.group(0).strip().capitalize() if schedule_match else "Flexible weekend shoot"
+
+    # Title extraction (quoted or synthesized)
+    quoted = re.search(r'["\u201c]([^"\u201d]{3,60})["\u201d]', raw)
+    if quoted:
+        title = quoted.group(1).strip()
+    else:
+        title = f"Untitled {genre} {category}"
+
+    # Roles extraction
+    role_patterns = [
+        (("lead actor", "actor", "actress", "cast", "performer"), "Lead Actor"),
+        (("supporting actor", "supporting"), "Supporting Actor"),
+        (("director",), "Director"),
+        (("dop", "cinematographer", "camera"), "Cinematographer"),
+        (("editor", "editing", "cut"), "Editor"),
+        (("music director", "composer", "score", "bgm"), "Music Director"),
+        (("sound designer", "sound", "foley", "audio"), "Sound Designer"),
+        (("scriptwriter", "writer", "screenwriter", "dialogue", "lyricist"), "Scriptwriter"),
+        (("photographer", "stills"), "Photographer"),
+        (("videographer",), "Videographer"),
+        (("art director", "production design"), "Art Director"),
+    ]
+    roles: list[ProjectRoleCreate] = []
+    seen_roles: set[str] = set()
+    for keys, role_name in role_patterns:
+        for kw in keys:
+            if kw in lower and role_name not in seen_roles:
+                # Check if a count precedes keyword like "2 actors"
+                cnt_match = re.search(rf"(\d+)\s+{re.escape(kw)}", lower)
+                cnt = int(cnt_match.group(1)) if cnt_match else 1
+                cnt = max(1, min(cnt, 10))
+                exp_req = "beginner" if "beginner" in lower or "newcomer" in lower else "any"
+                roles.append(
+                    ProjectRoleCreate(
+                        role_name=role_name,
+                        count_required=cnt,
+                        compensation_type=comp_summary,
+                        compensation_details=(
+                            "Credit + reel footage" if comp_summary == "unpaid" else "Discussed per role"
+                        ),
+                        experience_requirement=exp_req,
+                        requirements=f"Looking for {role_name.lower()} aligned with {genre.lower()} tone.",
+                    )
+                )
+                seen_roles.add(role_name)
+                break
+
+    if not roles:
+        roles.append(
+            ProjectRoleCreate(
+                role_name="Cinematographer",
+                count_required=1,
+                compensation_type=comp_summary,
+                experience_requirement="any",
+                requirements="Share relevant showreel or sample work.",
+            )
+        )
+
+    first_sentence = re.split(r"[.!?]", raw)[0].strip()
+    logline = first_sentence[:240]
+
+    return ProjectPrefillResponse(
+        title=title,
+        logline=logline,
+        description=raw,
+        story_concept=f"Tone & Vision: {genre} {category.lower()} based around {location}.",
+        category=category,
+        genre=genre,
+        location=location,
+        work_mode=work_mode,
+        expected_schedule=expected_schedule,
+        stage=stage,
+        budget_summary=budget_summary,
+        compensation_summary=comp_summary,
+        roles=roles,
+        mode="guided",
+    )
+
+
+@router.post("/prefill-project", response_model=ProjectPrefillResponse)
+async def prefill_project_from_idea(payload: ProjectPrefillRequest):
+    heuristic = _heuristic_prefill_project(payload.idea)
+    if not settings.gemini_api_key:
+        return heuristic
+
+    prompt = (
+        "Extract structured project fields as strict JSON from this creator's idea:\n"
+        f"{payload.idea}\n\n"
+        "Return ONLY valid JSON with keys: title, logline, description, story_concept, "
+        "category (one of Short Film, Feature Indie, Music Video, Ad Film, Documentary, Web Series, Photography, Theatre), "
+        "genre (one of Thriller, Drama, Sci-Fi, Experimental, Comedy, Action, Romance, Documentary, Neo-Noir), "
+        "location, work_mode (on_location, remote, hybrid), expected_schedule, "
+        "stage (idea, pre_production, production, post_production), budget_summary, "
+        "compensation_summary (paid, unpaid, negotiable), and roles (array of {role_name, count_required, compensation_type, compensation_details, experience_requirement, requirements})."
+    )
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent"
+    body = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0.3, "responseMimeType": "application/json"},
+    }
+    try:
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            resp = await client.post(url, params={"key": settings.gemini_api_key}, json=body)
+            if resp.status_code == 200:
+                text = (
+                    resp.json()
+                    .get("candidates", [{}])[0]
+                    .get("content", {})
+                    .get("parts", [{}])[0]
+                    .get("text", "")
+                    .strip()
+                )
+                parsed = json.loads(text)
+                parsed["mode"] = "gemini"
+                return ProjectPrefillResponse(**parsed)
+    except Exception:
+        pass
+    return heuristic
